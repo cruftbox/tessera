@@ -19,6 +19,9 @@
 #define ENTITY_THERMO_FAN   "fan.your_thermostat_fan"
 
 // Display
+// Screen orientation in 90-degree clockwise steps (0-3). 3 is the original
+// orientation; change it if the panel is mounted turned. Applies on reflash.
+#define DISPLAY_ROTATION 3
 #define IDLE_DIM_MS   60000
 #define BRIGHT_FULL   255
 #define BRIGHT_DIM    40

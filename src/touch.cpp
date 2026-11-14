@@ -2,8 +2,8 @@
 //
 // Beyond a plain touch read, this file owns three behaviours:
 //   - Coordinate transform: the GT911 reports points in the panel's native
-//     orientation, but the display runs at rotation 3 (270°), so raw points are
-//     remapped (x = rawY, y = 479 - rawX) before they reach LVGL.
+//     orientation, but the display runs at DISPLAY_ROTATION, so raw points are
+//     remapped to match before they reach LVGL (see map_touch()).
 //   - Swipe paging: horizontal swipes are detected here on release and turned
 //     into page changes, instead of LVGL's gesture system (which was unreliable
 //     over the full-screen tileview).
@@ -17,6 +17,7 @@
 #include <TAMC_GT911.h>
 #include <lvgl.h>
 #include "touch.h"
+#include "display.h"
 #include "ui.h"
 #include "config.h"
 
@@ -28,6 +29,21 @@ static bool was_pressed = false;
 static int  start_x = 0, start_y = 0;  // where the current touch began
 static int  last_x = 0,  last_y = 0;   // latest position during the touch
 static bool consume_touch = false;     // swallow a whole touch (the wake-from-dim one)
+
+// Map a raw GT911 point to display coordinates for DISPLAY_ROTATION.
+// Rotation 3 was measured on-device; each further 90-degree clockwise step of
+// the display applies (x, y) -> (y, 479 - x) on top of the previous mapping.
+static void map_touch(int rx, int ry, int &x, int &y) {
+#if DISPLAY_ROTATION == 0
+  x = 479 - rx; y = 479 - ry;
+#elif DISPLAY_ROTATION == 1
+  x = 479 - ry; y = rx;
+#elif DISPLAY_ROTATION == 2
+  x = rx;       y = ry;
+#else  // 3
+  x = ry;       y = 479 - rx;
+#endif
+}
 
 void touch_init() {
   ts.begin();
@@ -47,10 +63,8 @@ void touch_read(lv_indev_drv_t *drv, lv_indev_data_t *data) {
       data->state = LV_INDEV_STATE_REL;
       return;
     }
-    // Touch panel is in native orientation; display is rotation 3 (270°).
-    // Map raw -> displayed: x = rawY, y = (479 - rawX).
-    int x = ts.points[0].y;
-    int y = 479 - ts.points[0].x;
+    int x, y;
+    map_touch(ts.points[0].x, ts.points[0].y, x, y);
     if (!was_pressed) {        // start of a new touch
       was_pressed = true;
       start_x = x; start_y = y;

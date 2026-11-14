@@ -2,8 +2,8 @@
 //
 // Configures the parallel RGB panel + SWSPI init bus (pin map from Arduino_GFX's
 // Guition ESP32-4848S040 device profile), allocates LVGL's two draw buffers in
-// PSRAM, and registers the flush callback. The panel runs at rotation 3 (270°);
-// touch.cpp mirrors that rotation in its coordinate transform. The backlight is
+// PSRAM, and registers the flush callback. The panel runs at DISPLAY_ROTATION
+// (config.h, default 3); touch.cpp mirrors that rotation in its coordinate transform. The backlight is
 // a PWM (LEDC) channel on PIN_BACKLIGHT, driven by display_set_backlight() for
 // idle dimming.
 
@@ -31,7 +31,7 @@ static Arduino_ESP32RGBPanel *rgbpanel = new Arduino_ESP32RGBPanel(
 );
 
 static Arduino_RGB_Display *gfx = new Arduino_RGB_Display(
-  480 /* width */, 480 /* height */, rgbpanel, 3 /* rotation */, true /* auto_flush */,
+  480 /* width */, 480 /* height */, rgbpanel, DISPLAY_ROTATION /* rotation */, true /* auto_flush */,
   bus, GFX_NOT_DEFINED /* RST */, st7701_type9_init_operations, sizeof(st7701_type9_init_operations)
 );
 

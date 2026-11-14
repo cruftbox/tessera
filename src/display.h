@@ -1,5 +1,13 @@
 #pragma once
 
+#include "config.h"
+
+// Screen orientation, in 90-degree clockwise steps (Arduino_GFX rotation 0-3).
+// Set per panel in config.h; panels without it keep the original orientation (3).
+#ifndef DISPLAY_ROTATION
+#define DISPLAY_ROTATION 3
+#endif
+
 // Initialise the RGB panel, allocate LVGL draw buffers in PSRAM, and register
 // the LVGL display driver. Call once at boot, after lv_init().
 void display_init();
