@@ -17,6 +17,8 @@
 #include <WebSocketsClient.h>
 #include <ArduinoJson.h>
 #include <math.h>
+#include <esp_system.h>
+#include <esp_timer.h>
 #include "ha_client.h"
 #include "ui.h"
 #include "config.h"
@@ -44,12 +46,72 @@ static constexpr size_t DOC_ATTR   = 256;      // fetch_one_temp response
 static constexpr size_t DOC_TILE   = 384;      // fetch_one_tile response
 static constexpr size_t DOC_THERMO = 512;      // fetch_thermostat response
 static constexpr size_t DOC_EVENT  = 8192;     // on_message parse — get_states can be large
+static constexpr size_t DOC_LOG    = 512;      // log_status message (copies the text)
 static constexpr size_t DOC_OUT    = 256;      // outgoing call_service / auth / subscribe envelopes
 
 static void send_json(JsonDocument& doc) {
   String s;
   serializeJson(doc, s);
   ws.sendTXT(s);
+}
+
+// --- Connect diagnostics ------------------------------------------------------
+// Each time the panel authenticates it writes one status line to the HA log, so
+// a reboot (short uptime + reset reason) can be told from a WiFi drop or a lost
+// WebSocket (long uptime). Counters are since boot.
+static volatile bool     wifi_up = false;
+static volatile uint32_t wifi_drops = 0;
+static volatile uint8_t  wifi_drop_reason = 0;   // wifi_err_reason_t of the latest drop
+
+void ha_diag_init() {
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { wifi_up = true; },
+               ARDUINO_EVENT_WIFI_STA_GOT_IP);
+  // Failed association attempts raise this event too; count only losing a live link.
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    if (!wifi_up) return;
+    wifi_up = false;
+    wifi_drops = wifi_drops + 1;
+    wifi_drop_reason = info.wifi_sta_disconnected.reason;
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+}
+
+static const char* reset_reason_name(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON:  return "power-on";
+    case ESP_RST_EXT:      return "external";
+    case ESP_RST_SW:       return "software";
+    case ESP_RST_PANIC:    return "panic";
+    case ESP_RST_INT_WDT:  return "interrupt-watchdog";
+    case ESP_RST_TASK_WDT: return "task-watchdog";
+    case ESP_RST_WDT:      return "other-watchdog";
+    case ESP_RST_BROWNOUT: return "brownout";
+    default:               return "other";
+  }
+}
+
+// system_log.write takes no entity_id, so this can't use begin_call_service().
+static void log_status() {
+  esp_reset_reason_t rr = esp_reset_reason();
+  char wake[24] = "never";
+  if (ui_wake_count() > 0)
+    snprintf(wake, sizeof(wake), "%lus ago", (unsigned long)((millis() - ui_last_wake_ms()) / 1000));
+  char msg[224];
+  snprintf(msg, sizeof(msg),
+           "%s connected: uptime=%llus reset=%s(%d) rssi=%d wifi_drops=%lu last_drop_reason=%u touch_wakes=%lu last_wake=%s",
+           OTA_HOSTNAME, (unsigned long long)(esp_timer_get_time() / 1000000), reset_reason_name(rr), (int)rr,
+           (int)WiFi.RSSI(), (unsigned long)wifi_drops, (unsigned)wifi_drop_reason,
+           (unsigned long)ui_wake_count(), wake);
+  Serial.println(msg);
+
+  StaticJsonDocument<DOC_LOG> doc;
+  doc["id"] = msg_id++;
+  doc["type"] = "call_service";
+  doc["domain"] = "system_log";
+  doc["service"] = "write";
+  doc["service_data"]["message"] = msg;
+  doc["service_data"]["level"] = "warning";   // HA's default log level hides info
+  doc["service_data"]["logger"] = "tessera";
+  send_json(doc);
 }
 
 // Copy the entity domain (text before the first '.') into buf, NUL-terminated.
@@ -283,6 +345,7 @@ static void on_message(uint8_t* payload, size_t length) {
     sub["type"] = "subscribe_events";
     sub["event_type"] = "state_changed";
     send_json(sub);
+    log_status();
     // Kick off the staged initial fetch (one entity per loop) from ha_loop().
     fetch_step = 0;
 

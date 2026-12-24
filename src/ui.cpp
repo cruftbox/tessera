@@ -64,6 +64,8 @@ static volatile bool suppress_click = false;  // set when a touch turns out to b
 
 static uint32_t last_activity_ms = 0;
 static bool is_dimmed = false;
+static uint32_t wake_count = 0;     // touch wakes since boot (diagnostics)
+static uint32_t last_wake_ms = 0;
 
 // Background gradient stops (kept static — LVGL stores the pointer, not a copy).
 static lv_grad_dsc_t bg_grad;
@@ -443,12 +445,16 @@ static void dim_cb(lv_timer_t*) {
 }
 
 bool ui_is_dimmed() { return is_dimmed; }
+uint32_t ui_wake_count() { return wake_count; }
+uint32_t ui_last_wake_ms() { return last_wake_ms; }
 
 void ui_notify_touch() {
   last_activity_ms = millis();
   if (is_dimmed) {
     display_set_backlight(BRIGHT_FULL);
     is_dimmed = false;
+    wake_count++;
+    last_wake_ms = last_activity_ms;
   }
 }
 

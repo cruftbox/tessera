@@ -56,6 +56,7 @@ void setup() {
   // Start WiFi non-blocking — don't stall setup() waiting to associate. The
   // connection state machine in loop() starts NTP/OTA/HA on the first connect
   // and re-kicks association if WiFi is slow or briefly unavailable.
+  ha_diag_init();
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   Serial.printf("Connecting to %s\n", WIFI_SSID);

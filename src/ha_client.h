@@ -1,5 +1,8 @@
 #pragma once
 
+// Start counting WiFi drops for the status line logged to HA on each connect.
+// Call once, before WiFi.begin().
+void ha_diag_init();
 // Start the HA WebSocket client (connects + authenticates). Call once after WiFi.
 void ha_init();
 // Pump the WebSocket and run deferred REST fetches. Call every loop().

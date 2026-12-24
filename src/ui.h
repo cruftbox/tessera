@@ -16,6 +16,8 @@ void ui_set_outdoor_temp(int deg);           // header outdoor temperature
 // --- Input / idle handling, driven by touch.cpp ---
 void ui_notify_touch();          // activity: reset the idle-dim timer / wake the screen
 bool ui_is_dimmed();             // true while the screen is idle-dimmed
+uint32_t ui_wake_count();        // touch wakes since boot (diagnostics)
+uint32_t ui_last_wake_ms();      // millis() of the latest touch wake; valid if count > 0
 void ui_touch_pressed();         // called at the start of each new touch
 void ui_swipe_page(int delta);   // +1 = next page, -1 = previous page
 
